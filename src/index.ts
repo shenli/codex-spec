@@ -7,3 +7,6 @@ export * from './runner.js';
 export * from './present.js';
 export * from './install.js';
 export * from './provenance.js';
+export * from './integrity.js';
+export * from './control.js';
+export * from './attempts.js';

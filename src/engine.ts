@@ -7,14 +7,18 @@ import { readSpec, snapshot, safePath, changedFiles, featureDirectory } from './
 import { lock, locked, startRun, finishRun, loadRun, loadReview, saveReview, errorMessage } from './store.js';
 import { executeChecks } from './scheduler.js';
 import { provenance, fingerprintedLockfiles } from './provenance.js';
+import { pinChecks, pinTarget, integrityViolations, comparableSpec, resolveCommit } from './integrity.js';
+import { assessAttempts } from './attempts.js';
 
 const runtime = () => ({ node: process.version, platform: process.platform, arch: process.arch });
 const toolHash = async () => hash(await fs.readFile(fileURLToPath(import.meta.url)));
 function empty(feature: string): Assessment {
   return { feature, acceptance: 'unverified', checks: 'pending', freshness: 'missing', review: 'not-required',
-    reasons: [], run: null, decision: null, baseline: null, changes: [], coverage: { mapping: 'unknown', semantic: 'not-assessed' } };
+    reasons: [], run: null, decision: null, baseline: null, changes: [], integrity: { checks: 'unconfigured', target: 'workspace', violations: [] },
+    reliability: { status: 'not-assessed', attempts: [], conflicts: [] }, coverage: { mapping: 'unknown', semantic: 'not-assessed' } };
 }
-async function assess(root: string, feature: string, checkLock: boolean): Promise<Assessment> {
+export interface IntegrityOptions { checksRef?: string; targetRef?: string; }
+async function assess(root: string, feature: string, checkLock: boolean, requiredRefs: IntegrityOptions = {}): Promise<Assessment> {
   const a = empty(feature);
   try {
     const spec = await readSpec(root, feature), missing = incomplete(spec), required = spec.criteria.some(c => c.review !== null);
@@ -28,16 +32,16 @@ async function assess(root: string, feature: string, checkLock: boolean): Promis
     const { run } = saved; a.run = run;
     if (run.error || !run.spec || !run.before || !run.after) throw new SpecError(run.error ?? 'Incomplete run evidence');
     const expected = run.schemaVersion === 1 && incomplete(run.spec).length ? [] : run.spec.checks;
-    const skipped = run.schemaVersion === 2 ? run.skipped : [];
+    const skipped = run.schemaVersion !== 1 ? run.skipped : [];
     if (skipped.some((r, i) => r.id !== expected[run.results.length + i]?.id)) throw new SpecError('Skipped evidence does not match the declared checks');
-    if (run.schemaVersion === 2 && skipped.length && run.execution.stopReason === null && !incomplete(run.spec).length) throw new SpecError('Skipped checks need an execution stop reason');
+    if (run.schemaVersion !== 1 && skipped.length && run.execution.stopReason === null && !incomplete(run.spec).length && !(run.schemaVersion === 3 && run.integrity.violations.length)) throw new SpecError('Skipped checks need an execution stop reason');
     if (run.results.length + skipped.length !== expected.length ||
       run.results.some((r, i) => {
         const c = expected[i]!;
         return r.id !== c.id || JSON.stringify(r.argv) !== JSON.stringify(c.argv) || r.cwd !== c.cwd || r.timeoutMs !== c.timeoutMs;
       })) throw new SpecError('Evidence does not cover the declared checks');
     // A matching hash must also carry the exact compiled contract, not altered mappings.
-    if (run.spec.hash === spec.hash && JSON.stringify(run.spec) !== JSON.stringify(spec)) throw new SpecError('Evidence contract mismatch');
+    if (run.spec.hash === spec.hash && JSON.stringify(run.spec) !== JSON.stringify(comparableSpec(spec, run.schemaVersion))) throw new SpecError('Evidence contract mismatch');
     a.checks = missing.length ? 'pending' : run.results.some(r => !passed(r)) ? 'failed' :
       skipped.length || (!run.results.length && run.spec.checks.length) ? 'pending' : run.results.length ? 'passed' : 'none';
     const current = await snapshot(root, feature);
@@ -45,17 +49,35 @@ async function assess(root: string, feature: string, checkLock: boolean): Promis
     const fresh = run.spec.hash === spec.hash && run.before.digest === current.digest && run.after.digest === current.digest &&
       run.toolHash === await toolHash() && JSON.stringify(run.runtime) === JSON.stringify(runtime());
     a.freshness = fresh ? 'current' : 'stale';
+    if (run.schemaVersion === 3) {
+      a.integrity = { checks: run.integrity.checks ? 'pinned' : 'unconfigured',
+        target: run.integrity.target ? 'commit' : 'workspace', violations: await integrityViolations(root, run.integrity) };
+    }
+    if (requiredRefs.checksRef !== undefined && (run.schemaVersion !== 3 || run.integrity.checks?.commit !== resolveCommit(root, requiredRefs.checksRef))) {
+      a.integrity.violations.push('Evidence does not use the required checks revision');
+    }
+    if (requiredRefs.targetRef !== undefined && (run.schemaVersion !== 3 || run.integrity.target?.commit !== resolveCommit(root, requiredRefs.targetRef))) {
+      a.integrity.violations.push('Evidence does not use the required target commit');
+    }
+    a.reasons.push(...a.integrity.violations);
+    a.reliability = await assessAttempts(root, feature, run);
     const decision = await loadReview(root, feature);
     if (decision?.runId === run.id && decision.runHash === saved.hash) {
       a.decision = decision; a.review = decision.decision === 'approve' ? 'approved' : 'rejected';
     }
     if (!fresh) { a.review = required ? 'pending' : 'not-required'; a.decision = null; a.acceptance = 'stale'; a.reasons.push('Spec, workspace, runtime, or verifier changed; rerun verification'); return a; }
+    if (a.integrity.violations.length) { a.acceptance = 'blocked'; return a; }
+    if (a.reliability.status === 'conflicting') {
+      a.acceptance = 'blocked';
+      a.reasons.push('Identical fingerprinted inputs produced passing and nonzero-exit results; investigate the conflicting attempts instead of retrying until green');
+      return a;
+    }
     if (run.results.some(r => r.failure === 'spawn' || r.error !== null)) {
       a.acceptance = 'invalid'; a.freshness = 'invalid';
       a.reasons.push('A check could not execute reliably; inspect its error and rerun verification');
       return a;
     }
-    if (executionStopped(run) && !missing.length) { a.acceptance = 'blocked'; a.reasons.push('Verification stopped: ' + (run.schemaVersion === 2 ? run.execution.stopReason : 'interrupted') + '; rerun the complete verification'); return a; }
+    if (executionStopped(run) && !missing.length) { a.acceptance = 'blocked'; a.reasons.push('Verification stopped: ' + (run.schemaVersion !== 1 ? run.execution.stopReason : 'interrupted') + '; rerun the complete verification'); return a; }
     if (run.mode === 'baseline') { a.acceptance = 'blocked'; a.reasons.push('Baseline recorded; implement the change and run verify again'); return a; }
     if (missing.length) { a.acceptance = 'blocked'; a.reasons.push('Add Verify or Review: ' + missing.map(c => c.title).join(', ')); return a; }
     if (a.review === 'rejected') { a.acceptance = 'changes-requested'; a.reasons.push('The recorded review requests changes'); }
@@ -74,8 +96,8 @@ async function assess(root: string, feature: string, checkLock: boolean): Promis
   }
   return a;
 }
-export const status = (root: string, feature: string): Promise<Assessment> => assess(root, feature, true);
-export interface VerifyOptions {
+export const status = (root: string, feature: string, requiredRefs: IntegrityOptions = {}): Promise<Assessment> => assess(root, feature, true, requiredRefs);
+export interface VerifyOptions extends IntegrityOptions {
   baseline?: boolean; signal?: AbortSignal; onCheck?: (check: Check) => void;
   budgetMs?: number; failurePolicy?: 'continue' | 'fail-fast';
 }
@@ -87,29 +109,35 @@ export async function verify(root: string, feature: string, options: VerifyOptio
   await featureDirectory(root, feature);
   return lock(root, async () => {
     const run: CurrentRun = {
-      schemaVersion: 2, id: randomUUID(), feature, mode: options.baseline ? 'baseline' : 'verify',
+      schemaVersion: 3, id: randomUUID(), feature, mode: options.baseline ? 'baseline' : 'verify',
       startedAt: new Date().toISOString(), finishedAt: '', toolHash: await toolHash(), runtime: runtime(),
       spec: null, before: null, after: null, results: [], error: null,
-      skipped: [], provenance: provenance(),
+      skipped: [], provenance: provenance(), integrity: { checks: null, target: null, violations: [] },
       execution: { strategy: 'sequential', failurePolicy, budgetMs, budgetScope: 'check-execution', stopReason: null }
     };
     await startRun(root, feature, run.id, run.startedAt);
     try {
       run.spec = await readSpec(root, feature);
+      if (options.checksRef !== undefined) run.integrity.checks = pinChecks(root, feature, options.checksRef);
+      else if (run.spec.protectedPaths.length) throw new SpecError('Protect declarations require --checks-ref with the reviewed revision');
+      if (options.targetRef !== undefined) run.integrity.target = pinTarget(root, options.targetRef);
+      run.integrity.violations = await integrityViolations(root, run.integrity);
       run.before = await snapshot(root, feature);
       run.provenance.dependencies.fingerprintedLockfiles = fingerprintedLockfiles(run.before);
       const directories: string[] = [];
-      for (const check of run.spec.checks) {
+      for (const check of run.integrity.violations.length ? [] : run.spec.checks) {
         const dir = await safePath(root, check.cwd);
         if (!(await fs.stat(dir)).isDirectory()) throw new SpecError('Directory is not a folder: ' + check.cwd);
         directories.push(dir);
       }
-      if (!incomplete(run.spec).length) {
+      if (run.integrity.violations.length) run.skipped = run.spec.checks.map(c => ({ id: c.id, reason: 'integrity' }));
+      else if (!incomplete(run.spec).length) {
         const scheduled = await executeChecks(run.spec.checks, directories, { ...options, budgetMs, failurePolicy });
         run.results = scheduled.results; run.skipped = scheduled.skipped;
         run.execution.stopReason = scheduled.stopReason;
       } else run.skipped = run.spec.checks.map(c => ({ id: c.id, reason: 'incomplete' }));
       run.after = await snapshot(root, feature);
+      run.integrity.violations = await integrityViolations(root, run.integrity);
       if (options.signal?.aborted && run.execution.stopReason === null) run.execution.stopReason = 'cancelled';
     } catch (error) { run.error = errorMessage(error); }
     run.finishedAt = new Date().toISOString();
@@ -124,6 +152,9 @@ export async function recordReview(root: string, feature: string, decision: 'app
     const saved = await loadRun(root, feature);
     if (!saved || !a.run || a.freshness !== 'current' || a.run.mode !== 'verify') {
       throw new SpecError('Review requires a completed, current verification run');
+    }
+    if (decision === 'approve' && (a.integrity.violations.length || a.reliability.status === 'conflicting')) {
+      throw new SpecError('Cannot approve integrity violations or conflicting check attempts');
     }
     if (decision === 'approve' && (a.checks === 'failed' || a.checks === 'pending' || executionStopped(a.run))) {
       throw new SpecError('Cannot approve incomplete or failing checks');

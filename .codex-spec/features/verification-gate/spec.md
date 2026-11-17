@@ -26,3 +26,10 @@ Verify: `npm test`
 ### Installed packages work without runtime dependency downloads
 
 Verify: `npm run test:package`
+
+### Verification cannot silently move the goalposts
+
+Pinned check inputs, final target commits, conflicting retries, and negative-control failure classification fail closed. Separate control observations cannot grant acceptance.
+
+Verify: `npm test`
+Verify: `npm run demo:integrity`

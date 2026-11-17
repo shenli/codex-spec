@@ -1,0 +1,137 @@
+{
+  "schemaVersion": 2,
+  "id": "5f19c7d5-1d9f-4f40-832b-4f32d297992b",
+  "feature": "example",
+  "mode": "verify",
+  "startedAt": "2026-11-17T17:42:37.903Z",
+  "finishedAt": "2026-11-17T17:42:37.940Z",
+  "toolHash": "06e763b16cbe9116316d351da55a65848b28e790e49440c4c23373a6f54bc3dd",
+  "runtime": {
+    "node": "v26.5.0",
+    "platform": "linux",
+    "arch": "arm64"
+  },
+  "spec": {
+    "feature": "example",
+    "title": "Example",
+    "hash": "fd9ead9f97da34e140a74bdd48726cbe5f53fab3761a26c091ccd55e923877a0",
+    "criteria": [
+      {
+        "id": "ac-8c1644a23c81b9e26745",
+        "title": "Expected outcome",
+        "description": "The observable outcome is correct.",
+        "line": 5,
+        "checks": [
+          "check-ffae0f9b5d236fb1d336"
+        ],
+        "review": null
+      }
+    ],
+    "checks": [
+      {
+        "id": "check-ffae0f9b5d236fb1d336",
+        "command": "node check.mjs",
+        "argv": [
+          "node",
+          "check.mjs"
+        ],
+        "cwd": ".",
+        "timeoutMs": 120000
+      }
+    ]
+  },
+  "before": {
+    "digest": "1be38b06d733cf630a2e7791d94fb266809a591b12db3beeb7ad9db4ea930130",
+    "head": "3077a7f4b096451f12c8c577aa18ffaf27588c8d",
+    "files": {
+      ".codex-spec/features/example/spec.md": {
+        "hash": "fd9ead9f97da34e140a74bdd48726cbe5f53fab3761a26c091ccd55e923877a0",
+        "kind": "file",
+        "executable": false
+      },
+      ".gitignore": {
+        "hash": "c194737b82ed5a2942985ea519390b07c7dd71f88247a5de2e37bd799cf40a74",
+        "kind": "file",
+        "executable": false
+      },
+      "check.mjs": {
+        "hash": "2fe2a0176b1bc86bf6f7c1b99536f49b412b9e0fc31aac2e8936e8b50bf7df97",
+        "kind": "file",
+        "executable": false
+      }
+    }
+  },
+  "after": {
+    "digest": "1be38b06d733cf630a2e7791d94fb266809a591b12db3beeb7ad9db4ea930130",
+    "head": "3077a7f4b096451f12c8c577aa18ffaf27588c8d",
+    "files": {
+      ".codex-spec/features/example/spec.md": {
+        "hash": "fd9ead9f97da34e140a74bdd48726cbe5f53fab3761a26c091ccd55e923877a0",
+        "kind": "file",
+        "executable": false
+      },
+      ".gitignore": {
+        "hash": "c194737b82ed5a2942985ea519390b07c7dd71f88247a5de2e37bd799cf40a74",
+        "kind": "file",
+        "executable": false
+      },
+      "check.mjs": {
+        "hash": "2fe2a0176b1bc86bf6f7c1b99536f49b412b9e0fc31aac2e8936e8b50bf7df97",
+        "kind": "file",
+        "executable": false
+      }
+    }
+  },
+  "results": [
+    {
+      "id": "check-ffae0f9b5d236fb1d336",
+      "argv": [
+        "node",
+        "check.mjs"
+      ],
+      "cwd": ".",
+      "timeoutMs": 120000,
+      "startedAt": "2026-11-17T17:42:37.926Z",
+      "durationMs": 12,
+      "exitCode": 0,
+      "signal": null,
+      "failure": null,
+      "error": null,
+      "stdout": "checked\n",
+      "stderr": "",
+      "truncated": false,
+      "outcome": "passed"
+    }
+  ],
+  "error": null,
+  "skipped": [],
+  "execution": {
+    "strategy": "sequential",
+    "failurePolicy": "continue",
+    "budgetMs": 600000,
+    "budgetScope": "check-execution",
+    "stopReason": null
+  },
+  "provenance": {
+    "origin": "local-process",
+    "authentication": "unverified",
+    "context": "local",
+    "ci": null,
+    "freshness": {
+      "scope": "workspace",
+      "excluded": [
+        "generated evidence and lock files",
+        "ignored dependencies and build output",
+        "environment variables",
+        "external services",
+        "Git metadata",
+        "contents behind source symlinks"
+      ]
+    },
+    "dependencies": {
+      "fingerprintedLockfiles": [],
+      "installed": "not-captured"
+    },
+    "environment": "not-captured"
+  }
+}

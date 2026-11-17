@@ -49,7 +49,7 @@ export function parseSpec(source: string, feature: string): Spec {
   const markdown = source.replace(/\r\n/g, '\n');
   const tokens = Lexer.lex(markdown, { gfm: true });
   let inside = false, sections = 0, current: Draft | null = null, title = feature, offset = 0;
-  const drafts: Draft[] = [];
+  const drafts: Draft[] = [], protectedPaths = new Set<string>();
   function body(token: Token, line: number): void {
     if (token.type === 'code' || token.type === 'html' || token.type === 'blockquote') return;
     if (token.type === 'list') {
@@ -61,7 +61,7 @@ export function parseSpec(source: string, feature: string): Spec {
       const inline = Lexer.lexInline(raw), readable = plain(inline).trim();
       const match = readable.match(/^([A-Za-z][A-Za-z -]*):\s*(.*)$/);
       const label = match?.[1]?.toLowerCase();
-      const reserved = label !== undefined && ['verify', 'review', 'directory', 'timeout'].includes(label);
+      const reserved = label !== undefined && ['verify', 'review', 'directory', 'timeout', 'protect'].includes(label);
       if (!inside) {
         if (reserved) throw new SpecError('Put checks under a criterion in ## Acceptance criteria', line + i);
         continue;
@@ -74,10 +74,17 @@ export function parseSpec(source: string, feature: string): Spec {
         if (readable) current.body.push(raw);
         continue;
       }
-      if (!reserved) throw new SpecError('Unknown directive "' + match[1] + '"; use Verify, Review, Directory, or Timeout', line + i);
+      if (!reserved) throw new SpecError('Unknown directive "' + match[1] + '"; use Verify, Review, Directory, Timeout, or Protect', line + i);
       const value = match[2]?.trim() ?? '';
       if (!value) throw new SpecError(match[1] + ' cannot be empty', line + i);
-      if (label === 'verify') {
+      if (label === 'protect') {
+        const code = inline.filter(t => t.type === 'codespan') as Tokens.Codespan[];
+        if (code.length !== 1 || plain(inline.filter(t => t.type !== 'codespan')).trim().toLowerCase() !== 'protect:') {
+          throw new SpecError('Write Protect: followed by one inline-code path', line + i);
+        }
+        protectedPaths.add(protectedPath(code[0]!.text, line + i));
+        if (protectedPaths.size > 64) throw new SpecError('Use at most 64 protected paths', line + i);
+      } else if (label === 'verify') {
         const code = inline.filter(t => t.type === 'codespan') as Tokens.Codespan[];
         const others = inline.filter(t => t.type !== 'codespan');
         if (code.length !== 1 || plain(others).trim().toLowerCase() !== 'verify:') {
@@ -142,5 +149,17 @@ export function parseSpec(source: string, feature: string): Spec {
       line: d.line, checks: [...refs], review: d.review };
   });
   if (checks.size > 64) throw new SpecError('Use at most 64 distinct checks');
-  return { feature, title, hash: hash(source), criteria, checks: [...checks.values()] };
+  return { feature, title, hash: hash(source), criteria, checks: [...checks.values()], protectedPaths: [...protectedPaths].sort() };
+}
+
+export function protectedPath(value: string, line?: number): string {
+  const normalized = value.replace(/\/$/, '');
+  if (!normalized || normalized === '.' || path.posix.isAbsolute(normalized) ||
+      /[\\\0\r\n*?\[\]]/.test(normalized) ||
+      normalized.split('/').some(p => !p || p === '.' || p === '..' || p === '.git') ||
+      normalized === '.codex-spec' || normalized.startsWith('.codex-spec/evidence') ||
+      normalized.startsWith('.codex-spec/.verify.lock')) {
+    throw new SpecError('Protect must name a literal repository-relative file or directory outside generated evidence', line);
+  }
+  return normalized;
 }

@@ -1325,10 +1325,10 @@ function mergeDefs(...defs) {
 function cloneDef(schema) {
   return mergeDefs(schema._zod.def);
 }
-function getElementAtPath(obj, path5) {
-  if (!path5)
+function getElementAtPath(obj, path7) {
+  if (!path7)
     return obj;
-  return path5.reduce((acc, key) => acc?.[key], obj);
+  return path7.reduce((acc, key) => acc?.[key], obj);
 }
 function promiseAllObject(promisesObj) {
   const keys = Object.keys(promisesObj);
@@ -1668,11 +1668,11 @@ function explicitlyAborted(x2, startIndex = 0) {
   }
   return false;
 }
-function prefixIssues(path5, issues) {
+function prefixIssues(path7, issues) {
   return issues.map((iss) => {
     var _a3;
     (_a3 = iss).path ?? (_a3.path = []);
-    iss.path.unshift(path5);
+    iss.path.unshift(path7);
     return iss;
   });
 }
@@ -2134,16 +2134,16 @@ function flattenError(error62, mapper = (issue2) => issue2.message) {
 }
 function formatError(error62, mapper = (issue2) => issue2.message) {
   const fieldErrors = { _errors: [] };
-  const processError = (error63, path5 = []) => {
+  const processError = (error63, path7 = []) => {
     for (const issue2 of error63.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
-        issue2.errors.map((issues) => processError({ issues }, [...path5, ...issue2.path]));
+        issue2.errors.map((issues) => processError({ issues }, [...path7, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
-        processError({ issues: issue2.issues }, [...path5, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path7, ...issue2.path]);
       } else if (issue2.code === "invalid_element") {
-        processError({ issues: issue2.issues }, [...path5, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path7, ...issue2.path]);
       } else {
-        const fullpath = [...path5, ...issue2.path];
+        const fullpath = [...path7, ...issue2.path];
         if (fullpath.length === 0) {
           fieldErrors._errors.push(mapper(issue2));
         } else {
@@ -2182,17 +2182,17 @@ function formatError(error62, mapper = (issue2) => issue2.message) {
 }
 function treeifyError(error62, mapper = (issue2) => issue2.message) {
   const result = { errors: [] };
-  const processError = (error63, path5 = []) => {
+  const processError = (error63, path7 = []) => {
     var _a3;
     for (const issue2 of error63.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
-        issue2.errors.map((issues) => processError({ issues }, [...path5, ...issue2.path]));
+        issue2.errors.map((issues) => processError({ issues }, [...path7, ...issue2.path]));
       } else if (issue2.code === "invalid_key") {
-        processError({ issues: issue2.issues }, [...path5, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path7, ...issue2.path]);
       } else if (issue2.code === "invalid_element") {
-        processError({ issues: issue2.issues }, [...path5, ...issue2.path]);
+        processError({ issues: issue2.issues }, [...path7, ...issue2.path]);
       } else {
-        const fullpath = [...path5, ...issue2.path];
+        const fullpath = [...path7, ...issue2.path];
         if (fullpath.length === 0) {
           result.errors.push(mapper(issue2));
           continue;
@@ -2231,8 +2231,8 @@ function treeifyError(error62, mapper = (issue2) => issue2.message) {
 }
 function toDotPath(_path) {
   const segs = [];
-  const path5 = _path.map((seg) => typeof seg === "object" ? seg.key : seg);
-  for (const seg of path5) {
+  const path7 = _path.map((seg) => typeof seg === "object" ? seg.key : seg);
+  for (const seg of path7) {
     if (typeof seg === "number")
       segs.push(`[${seg}]`);
     else if (typeof seg === "symbol")
@@ -19370,13 +19370,13 @@ function resolveRef(ref, ctx) {
   if (!ref.startsWith("#")) {
     throw new Error("External $ref is not supported, only local refs (#/...) are allowed");
   }
-  const path5 = ref.slice(1).split("/").filter(Boolean);
-  if (path5.length === 0) {
+  const path7 = ref.slice(1).split("/").filter(Boolean);
+  if (path7.length === 0) {
     return ctx.rootSchema;
   }
   const defsKey = ctx.version === "draft-2020-12" ? "$defs" : "definitions";
-  if (path5[0] === defsKey) {
-    const key = path5[1] === void 0 ? void 0 : decodeJSONPointerSegment(path5[1]);
+  if (path7[0] === defsKey) {
+    const key = path7[1] === void 0 ? void 0 : decodeJSONPointerSegment(path7[1]);
     if (!key || !ctx.defs[key]) {
       throw new Error(`Reference not found: ${ref}`);
     }
@@ -20295,7 +20295,7 @@ var LegacyRunSchema = external_exports.object({
 var ResultSchema = LegacyResultSchema.extend({
   outcome: external_exports.enum(["passed", "failed", "cancelled"])
 }).strict().refine((r) => r.outcome === resultOutcome(r), "Result outcome contradicts its process evidence");
-var SkipReason = external_exports.enum(["cancelled", "budget", "fail-fast", "incomplete"]);
+var SkipReason = external_exports.enum(["cancelled", "budget", "fail-fast", "incomplete", "integrity"]);
 var ExecutionSchema = external_exports.object({
   strategy: external_exports.literal("sequential"),
   failurePolicy: external_exports.enum(["continue", "fail-fast"]),
@@ -20316,18 +20316,36 @@ var ProvenanceSchema = external_exports.object({
   dependencies: external_exports.object({ fingerprintedLockfiles: external_exports.array(external_exports.string()), installed: external_exports.literal("not-captured") }).strict(),
   environment: external_exports.literal("not-captured")
 }).strict();
-var RunSchema = LegacyRunSchema.extend({
+var V2RunSchema = LegacyRunSchema.extend({
   schemaVersion: external_exports.literal(2),
   results: external_exports.array(ResultSchema).max(64),
-  skipped: external_exports.array(external_exports.object({ id: external_exports.string(), reason: SkipReason }).strict()).max(64),
+  skipped: external_exports.array(external_exports.object({ id: external_exports.string(), reason: external_exports.enum(["cancelled", "budget", "fail-fast", "incomplete"]) }).strict()).max(64),
   execution: ExecutionSchema,
   provenance: ProvenanceSchema
+}).strict();
+var CurrentSpecSchema = SpecSchema.extend({ protectedPaths: external_exports.array(external_exports.string()).max(64) }).strict();
+var Commit = external_exports.string().regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/);
+var IntegritySchema = external_exports.object({
+  checks: external_exports.object({
+    commit: Commit,
+    paths: external_exports.array(external_exports.string()).min(1),
+    files: SnapshotSchema.shape.files
+  }).strict().nullable(),
+  target: external_exports.object({ commit: Commit, tree: Commit }).strict().nullable(),
+  violations: external_exports.array(external_exports.string())
+}).strict();
+var RunSchema = V2RunSchema.extend({
+  schemaVersion: external_exports.literal(3),
+  spec: CurrentSpecSchema.nullable(),
+  integrity: IntegritySchema,
+  skipped: external_exports.array(external_exports.object({ id: external_exports.string(), reason: SkipReason }).strict()).max(64)
 }).strict();
 function readRunRecord(value) {
   if (!value || typeof value !== "object") throw new SpecError("Evidence must be an object");
   const version2 = value.schemaVersion;
   if (version2 === 1) return LegacyRunSchema.parse(value);
-  if (version2 === 2) return RunSchema.parse(value);
+  if (version2 === 2) return V2RunSchema.parse(value);
+  if (version2 === 3) return RunSchema.parse(value);
   throw new SpecError("Unsupported evidence schema version: " + String(version2) + "; use a compatible verifier to read this history");
 }
 function resultOutcome(r) {
@@ -20335,7 +20353,7 @@ function resultOutcome(r) {
   return r.exitCode === 0 && r.signal === null && r.failure === null && r.error === null ? "passed" : "failed";
 }
 function executionStopped(run) {
-  return run.schemaVersion === 2 && (run.execution.stopReason !== null || run.skipped.length > 0);
+  return run.schemaVersion !== 1 && (run.execution.stopReason !== null || run.skipped.length > 0);
 }
 var DEFAULT_BUDGET_MS = 6e5;
 var PointerSchema = external_exports.discriminatedUnion("state", [
@@ -20358,7 +20376,7 @@ var passed = (r) => r.exitCode === 0 && r.signal === null && r.failure === null 
 var incomplete = (s) => s.criteria.filter((c) => c.checks.length === 0 && c.review === null);
 function gateExit(a, gate = "acceptance") {
   if (a.acceptance === "invalid") return 2;
-  if (gate === "checks") return a.freshness === "current" && a.checks === "passed" && a.run?.mode === "verify" && !executionStopped(a.run) && a.run.spec !== null && incomplete(a.run.spec).length === 0 ? 0 : 1;
+  if (gate === "checks") return a.integrity.violations.length === 0 && a.reliability.status !== "conflicting" && a.freshness === "current" && a.checks === "passed" && a.run?.mode === "verify" && !executionStopped(a.run) && a.run.spec !== null && incomplete(a.run.spec).length === 0 ? 0 : 1;
   return a.acceptance === "ready" ? 0 : 1;
 }
 function gateSummary(a, selected = "acceptance") {
@@ -20377,6 +20395,26 @@ var SpecError = class extends Error {
   }
   line;
 };
+var ControlSchema = external_exports.object({
+  schemaVersion: external_exports.literal(1),
+  id: Id,
+  feature: Feature,
+  startedAt: external_exports.string(),
+  finishedAt: external_exports.string(),
+  checksRevision: Commit,
+  target: external_exports.object({ commit: Commit, tree: Commit }).strict(),
+  criterionId: external_exports.string(),
+  criterionTitle: external_exports.string(),
+  expectedMarker: external_exports.string().min(1).max(500),
+  patchHash: Digest,
+  outcome: external_exports.enum(["detected", "survived", "inconclusive"]),
+  baseline: RunSchema.nullable(),
+  mutant: RunSchema.nullable(),
+  observedChecks: external_exports.array(external_exports.string()),
+  reasons: external_exports.array(external_exports.string()),
+  claim: external_exports.literal("observed-declared-negative-control"),
+  environment: external_exports.literal("disposable-git-copy-with-inherited-process-environment")
+}).strict();
 
 // src/workspace.ts
 import fs from "node:fs/promises";
@@ -21868,7 +21906,7 @@ function parseSpec(source, feature) {
   const markdown = source.replace(/\r\n/g, "\n");
   const tokens = O.lex(markdown, { gfm: true });
   let inside = false, sections = 0, current = null, title = feature, offset = 0;
-  const drafts = [];
+  const drafts = [], protectedPaths = /* @__PURE__ */ new Set();
   function body(token, line) {
     if (token.type === "code" || token.type === "html" || token.type === "blockquote") return;
     if (token.type === "list") {
@@ -21880,7 +21918,7 @@ function parseSpec(source, feature) {
       const inline = O.lexInline(raw), readable = plain(inline).trim();
       const match = readable.match(/^([A-Za-z][A-Za-z -]*):\s*(.*)$/);
       const label = match?.[1]?.toLowerCase();
-      const reserved = label !== void 0 && ["verify", "review", "directory", "timeout"].includes(label);
+      const reserved = label !== void 0 && ["verify", "review", "directory", "timeout", "protect"].includes(label);
       if (!inside) {
         if (reserved) throw new SpecError("Put checks under a criterion in ## Acceptance criteria", line + i);
         continue;
@@ -21893,10 +21931,17 @@ function parseSpec(source, feature) {
         if (readable) current.body.push(raw);
         continue;
       }
-      if (!reserved) throw new SpecError('Unknown directive "' + match[1] + '"; use Verify, Review, Directory, or Timeout', line + i);
+      if (!reserved) throw new SpecError('Unknown directive "' + match[1] + '"; use Verify, Review, Directory, Timeout, or Protect', line + i);
       const value = match[2]?.trim() ?? "";
       if (!value) throw new SpecError(match[1] + " cannot be empty", line + i);
-      if (label === "verify") {
+      if (label === "protect") {
+        const code2 = inline.filter((t) => t.type === "codespan");
+        if (code2.length !== 1 || plain(inline.filter((t) => t.type !== "codespan")).trim().toLowerCase() !== "protect:") {
+          throw new SpecError("Write Protect: followed by one inline-code path", line + i);
+        }
+        protectedPaths.add(protectedPath(code2[0].text, line + i));
+        if (protectedPaths.size > 64) throw new SpecError("Use at most 64 protected paths", line + i);
+      } else if (label === "verify") {
         const code2 = inline.filter((t) => t.type === "codespan");
         const others = inline.filter((t) => t.type !== "codespan");
         if (code2.length !== 1 || plain(others).trim().toLowerCase() !== "verify:") {
@@ -21967,7 +22012,14 @@ function parseSpec(source, feature) {
     };
   });
   if (checks.size > 64) throw new SpecError("Use at most 64 distinct checks");
-  return { feature, title, hash: hash2(source), criteria, checks: [...checks.values()] };
+  return { feature, title, hash: hash2(source), criteria, checks: [...checks.values()], protectedPaths: [...protectedPaths].sort() };
+}
+function protectedPath(value, line) {
+  const normalized = value.replace(/\/$/, "");
+  if (!normalized || normalized === "." || path.posix.isAbsolute(normalized) || /[\\\0\r\n*?\[\]]/.test(normalized) || normalized.split("/").some((p) => !p || p === "." || p === ".." || p === ".git") || normalized === ".codex-spec" || normalized.startsWith(".codex-spec/evidence") || normalized.startsWith(".codex-spec/.verify.lock")) {
+    throw new SpecError("Protect must name a literal repository-relative file or directory outside generated evidence", line);
+  }
+  return normalized;
 }
 
 // src/workspace.ts
@@ -22068,11 +22120,6 @@ async function snapshot(root, feature) {
 function changedFiles(a, b) {
   return [.../* @__PURE__ */ new Set([...Object.keys(a.files), ...Object.keys(b.files)])].sort().filter((p) => JSON.stringify(a.files[p]) !== JSON.stringify(b.files[p]));
 }
-
-// src/engine.ts
-import fs3 from "node:fs/promises";
-import { randomUUID as randomUUID2 } from "node:crypto";
-import { fileURLToPath } from "node:url";
 
 // src/store.ts
 import fs2 from "node:fs/promises";
@@ -22202,6 +22249,164 @@ async function loadReview(root, feature) {
   if (review.id !== pointer.id || review.feature !== feature) throw new SpecError("Review identity mismatch");
   return review;
 }
+async function saveControl(root, record2) {
+  ControlSchema.parse(record2);
+  const dir = await location(root, record2.feature);
+  await write(root, path3.join(dir, "controls", record2.id + ".json"), record2, true);
+}
+
+// src/attempts.ts
+function attemptOutcome(r) {
+  if (r.failure === "interrupted") return "cancelled";
+  if (r.failure === "spawn" || r.error !== null) return "execution-error";
+  if (r.failure === "timeout") return "timeout";
+  if (r.signal !== null) return "signal";
+  return passed(r) ? "passed" : "nonzero-exit";
+}
+function comparisonKey(run) {
+  if (!run.spec || !run.before || !run.after || run.error || run.before.digest !== run.after.digest) return null;
+  return JSON.stringify({
+    spec: run.spec.hash,
+    workspace: run.before.digest,
+    tool: run.toolHash,
+    runtime: run.runtime,
+    checks: run.spec.checks.map((c) => [c.id, c.argv, c.cwd, c.timeoutMs]),
+    execution: run.schemaVersion === 1 ? null : {
+      strategy: run.execution.strategy,
+      failurePolicy: run.execution.failurePolicy,
+      budgetMs: run.execution.budgetMs,
+      budgetScope: run.execution.budgetScope
+    },
+    integrity: run.schemaVersion === 3 ? { checks: run.integrity.checks, target: run.integrity.target } : null
+  });
+}
+async function assessAttempts(root, feature, current) {
+  const key = comparisonKey(current);
+  if (!key) return { status: "not-assessed", attempts: [], conflicts: [] };
+  const comparable = (await history(root, feature)).filter((run) => comparisonKey(run) === key && (run.schemaVersion !== 3 || !run.integrity.violations.length));
+  const states = /* @__PURE__ */ new Map();
+  const attempts = comparable.map((run) => ({
+    id: run.id,
+    startedAt: run.startedAt,
+    outcomes: run.results.map((result) => {
+      const outcome = attemptOutcome(result);
+      const seen = states.get(result.id) ?? /* @__PURE__ */ new Set();
+      seen.add(outcome);
+      states.set(result.id, seen);
+      return { checkId: result.id, outcome };
+    })
+  }));
+  const conflicts = [...states].filter(([, outcomes]) => outcomes.has("passed") && outcomes.has("nonzero-exit")).map(([id2]) => id2).sort();
+  return { status: conflicts.length ? "conflicting" : "no-conflict-observed", attempts, conflicts };
+}
+
+// src/control.ts
+import fs5 from "node:fs/promises";
+import os from "node:os";
+import path5 from "node:path";
+import { randomUUID as randomUUID3 } from "node:crypto";
+
+// src/integrity.ts
+import fs3 from "node:fs/promises";
+import path4 from "node:path";
+import { execFileSync as execFileSync2 } from "node:child_process";
+var gitBytes = (root, args) => execFileSync2("git", args, {
+  cwd: root,
+  maxBuffer: 32 * 1024 * 1024,
+  stdio: ["ignore", "pipe", "pipe"]
+});
+var gitText = (root, args) => gitBytes(root, args).toString("utf8");
+function resolveCommit(root, ref) {
+  if (!ref || ref.startsWith("-") || /[\0\r\n]/.test(ref)) throw new SpecError("Use a Git commit or ref");
+  try {
+    return gitText(root, ["rev-parse", "--verify", "--end-of-options", ref + "^{commit}"]).trim();
+  } catch {
+    throw new SpecError("Cannot resolve Git commit: " + ref);
+  }
+}
+var generated2 = (p) => p === ".codex-spec/evidence" || p.startsWith(".codex-spec/evidence/") || p === ".codex-spec/.verify.lock" || p.startsWith(".codex-spec/.verify.lock/");
+var covered = (name, paths) => paths.some((p) => name === p || name.startsWith(p + "/"));
+function pinChecks(root, feature, ref) {
+  const commit = resolveCommit(root, ref), specPath = ".codex-spec/features/" + feature + "/spec.md";
+  let source;
+  try {
+    source = gitText(root, ["show", commit + ":" + specPath]);
+  } catch {
+    throw new SpecError("The checks revision must contain the feature spec: " + specPath);
+  }
+  const spec = parseSpec(source, feature);
+  if (!spec.protectedPaths.length) throw new SpecError("The pinned spec must declare at least one Protect path");
+  const paths = [.../* @__PURE__ */ new Set([specPath, ...spec.protectedPaths.map((p) => protectedPath(p))])].sort();
+  const files = {};
+  for (const row of gitText(root, ["ls-tree", "-r", "-z", commit]).split("\0").filter(Boolean)) {
+    const tab = row.indexOf("	"), name = row.slice(tab + 1), [mode, kind, object2] = row.slice(0, tab).split(" ");
+    if (!covered(name, paths)) continue;
+    if (kind !== "blob" || !["100644", "100755"].includes(mode)) throw new SpecError("Protected inputs must be regular files: " + name);
+    files[name] = { hash: hash2(gitBytes(root, ["cat-file", "blob", object2])), kind: "file", executable: mode === "100755" };
+  }
+  for (const p of paths) if (!Object.keys(files).some((n) => covered(n, [p]))) throw new SpecError("Protect path is absent from the pinned revision: " + p);
+  return { commit, paths, files };
+}
+function pinTarget(root, ref) {
+  const commit = resolveCommit(root, ref);
+  return { commit, tree: gitText(root, ["rev-parse", commit + "^{tree}"]).trim() };
+}
+async function currentProtected(root, paths) {
+  const files = {};
+  async function visit2(name) {
+    if (files[name]) return;
+    const absolute = await safePath(root, name, true);
+    let stat;
+    try {
+      stat = await fs3.lstat(absolute);
+    } catch (e) {
+      if (isMissing(e)) return;
+      throw e;
+    }
+    if (stat.isDirectory()) {
+      for (const child of (await fs3.readdir(absolute)).sort()) await visit2(path4.posix.join(name, child));
+    } else if (stat.isFile()) files[name] = { hash: hash2(await fs3.readFile(absolute)), kind: "file", executable: Boolean(stat.mode & 73) };
+    else throw new SpecError("Unsupported protected input: " + name);
+  }
+  for (const p of paths) await visit2(p);
+  return files;
+}
+function targetViolations(root, target) {
+  const violations = [];
+  if (resolveCommit(root, "HEAD") !== target.commit) violations.push("HEAD differs from the required target commit " + target.commit);
+  const dirty = new Set([
+    ...gitText(root, ["diff", "--name-only", "--no-renames", "-z", "HEAD", "--"]).split("\0"),
+    ...gitText(root, ["diff", "--cached", "--name-only", "--no-renames", "-z", "HEAD", "--"]).split("\0"),
+    ...gitText(root, ["ls-files", "--others", "--exclude-standard", "-z"]).split("\0")
+  ].filter((p) => p && !generated2(p)));
+  if (dirty.size) violations.push("Target tree has uncommitted inputs: " + [...dirty].sort().join(", "));
+  return violations;
+}
+async function integrityViolations(root, integrity) {
+  const violations = [...integrity.violations];
+  if (integrity.checks) {
+    try {
+      const current = await currentProtected(root, integrity.checks.paths), expected = integrity.checks.files;
+      for (const name of [.../* @__PURE__ */ new Set([...Object.keys(expected), ...Object.keys(current)])].sort()) {
+        if (JSON.stringify(current[name]) !== JSON.stringify(expected[name])) violations.push("Protected input differs: " + name);
+      }
+    } catch (error62) {
+      violations.push(error62 instanceof Error ? error62.message : String(error62));
+    }
+  }
+  if (integrity.target) violations.push(...targetViolations(root, integrity.target));
+  return [...new Set(violations)];
+}
+function comparableSpec(spec, version2) {
+  if (version2 === 3) return spec;
+  const { protectedPaths: _paths, ...legacy } = spec;
+  return legacy;
+}
+
+// src/engine.ts
+import fs4 from "node:fs/promises";
+import { randomUUID as randomUUID2 } from "node:crypto";
+import { fileURLToPath } from "node:url";
 
 // src/scheduler.ts
 import { performance as performance2 } from "node:perf_hooks";
@@ -22361,7 +22566,7 @@ function fingerprintedLockfiles(snapshot2) {
 
 // src/engine.ts
 var runtime = () => ({ node: process.version, platform: process.platform, arch: process.arch });
-var toolHash = async () => hash2(await fs3.readFile(fileURLToPath(import.meta.url)));
+var toolHash = async () => hash2(await fs4.readFile(fileURLToPath(import.meta.url)));
 function empty(feature) {
   return {
     feature,
@@ -22374,10 +22579,12 @@ function empty(feature) {
     decision: null,
     baseline: null,
     changes: [],
+    integrity: { checks: "unconfigured", target: "workspace", violations: [] },
+    reliability: { status: "not-assessed", attempts: [], conflicts: [] },
     coverage: { mapping: "unknown", semantic: "not-assessed" }
   };
 }
-async function assess(root, feature, checkLock) {
+async function assess(root, feature, checkLock, requiredRefs = {}) {
   const a = empty(feature);
   try {
     const spec = await readSpec(root, feature), missing = incomplete(spec), required2 = spec.criteria.some((c) => c.review !== null);
@@ -22397,19 +22604,34 @@ async function assess(root, feature, checkLock) {
     a.run = run;
     if (run.error || !run.spec || !run.before || !run.after) throw new SpecError(run.error ?? "Incomplete run evidence");
     const expected = run.schemaVersion === 1 && incomplete(run.spec).length ? [] : run.spec.checks;
-    const skipped = run.schemaVersion === 2 ? run.skipped : [];
+    const skipped = run.schemaVersion !== 1 ? run.skipped : [];
     if (skipped.some((r, i) => r.id !== expected[run.results.length + i]?.id)) throw new SpecError("Skipped evidence does not match the declared checks");
-    if (run.schemaVersion === 2 && skipped.length && run.execution.stopReason === null && !incomplete(run.spec).length) throw new SpecError("Skipped checks need an execution stop reason");
+    if (run.schemaVersion !== 1 && skipped.length && run.execution.stopReason === null && !incomplete(run.spec).length && !(run.schemaVersion === 3 && run.integrity.violations.length)) throw new SpecError("Skipped checks need an execution stop reason");
     if (run.results.length + skipped.length !== expected.length || run.results.some((r, i) => {
       const c = expected[i];
       return r.id !== c.id || JSON.stringify(r.argv) !== JSON.stringify(c.argv) || r.cwd !== c.cwd || r.timeoutMs !== c.timeoutMs;
     })) throw new SpecError("Evidence does not cover the declared checks");
-    if (run.spec.hash === spec.hash && JSON.stringify(run.spec) !== JSON.stringify(spec)) throw new SpecError("Evidence contract mismatch");
+    if (run.spec.hash === spec.hash && JSON.stringify(run.spec) !== JSON.stringify(comparableSpec(spec, run.schemaVersion))) throw new SpecError("Evidence contract mismatch");
     a.checks = missing.length ? "pending" : run.results.some((r) => !passed(r)) ? "failed" : skipped.length || !run.results.length && run.spec.checks.length ? "pending" : run.results.length ? "passed" : "none";
     const current = await snapshot(root, feature);
     a.changes = changedFiles(run.before, current);
     const fresh = run.spec.hash === spec.hash && run.before.digest === current.digest && run.after.digest === current.digest && run.toolHash === await toolHash() && JSON.stringify(run.runtime) === JSON.stringify(runtime());
     a.freshness = fresh ? "current" : "stale";
+    if (run.schemaVersion === 3) {
+      a.integrity = {
+        checks: run.integrity.checks ? "pinned" : "unconfigured",
+        target: run.integrity.target ? "commit" : "workspace",
+        violations: await integrityViolations(root, run.integrity)
+      };
+    }
+    if (requiredRefs.checksRef !== void 0 && (run.schemaVersion !== 3 || run.integrity.checks?.commit !== resolveCommit(root, requiredRefs.checksRef))) {
+      a.integrity.violations.push("Evidence does not use the required checks revision");
+    }
+    if (requiredRefs.targetRef !== void 0 && (run.schemaVersion !== 3 || run.integrity.target?.commit !== resolveCommit(root, requiredRefs.targetRef))) {
+      a.integrity.violations.push("Evidence does not use the required target commit");
+    }
+    a.reasons.push(...a.integrity.violations);
+    a.reliability = await assessAttempts(root, feature, run);
     const decision = await loadReview(root, feature);
     if (decision?.runId === run.id && decision.runHash === saved.hash) {
       a.decision = decision;
@@ -22422,6 +22644,15 @@ async function assess(root, feature, checkLock) {
       a.reasons.push("Spec, workspace, runtime, or verifier changed; rerun verification");
       return a;
     }
+    if (a.integrity.violations.length) {
+      a.acceptance = "blocked";
+      return a;
+    }
+    if (a.reliability.status === "conflicting") {
+      a.acceptance = "blocked";
+      a.reasons.push("Identical fingerprinted inputs produced passing and nonzero-exit results; investigate the conflicting attempts instead of retrying until green");
+      return a;
+    }
     if (run.results.some((r) => r.failure === "spawn" || r.error !== null)) {
       a.acceptance = "invalid";
       a.freshness = "invalid";
@@ -22430,7 +22661,7 @@ async function assess(root, feature, checkLock) {
     }
     if (executionStopped(run) && !missing.length) {
       a.acceptance = "blocked";
-      a.reasons.push("Verification stopped: " + (run.schemaVersion === 2 ? run.execution.stopReason : "interrupted") + "; rerun the complete verification");
+      a.reasons.push("Verification stopped: " + (run.schemaVersion !== 1 ? run.execution.stopReason : "interrupted") + "; rerun the complete verification");
       return a;
     }
     if (run.mode === "baseline") {
@@ -22465,7 +22696,7 @@ async function assess(root, feature, checkLock) {
   }
   return a;
 }
-var status = (root, feature) => assess(root, feature, true);
+var status = (root, feature, requiredRefs = {}) => assess(root, feature, true, requiredRefs);
 async function verify(root, feature, options = {}) {
   if (process.platform === "win32") throw new SpecError("Verification requires macOS/Linux for process-group cleanup");
   const budgetMs = options.budgetMs ?? DEFAULT_BUDGET_MS, failurePolicy = options.failurePolicy ?? "continue";
@@ -22474,7 +22705,7 @@ async function verify(root, feature, options = {}) {
   await featureDirectory(root, feature);
   return lock(root, async () => {
     const run = {
-      schemaVersion: 2,
+      schemaVersion: 3,
       id: randomUUID2(),
       feature,
       mode: options.baseline ? "baseline" : "verify",
@@ -22489,26 +22720,33 @@ async function verify(root, feature, options = {}) {
       error: null,
       skipped: [],
       provenance: provenance(),
+      integrity: { checks: null, target: null, violations: [] },
       execution: { strategy: "sequential", failurePolicy, budgetMs, budgetScope: "check-execution", stopReason: null }
     };
     await startRun(root, feature, run.id, run.startedAt);
     try {
       run.spec = await readSpec(root, feature);
+      if (options.checksRef !== void 0) run.integrity.checks = pinChecks(root, feature, options.checksRef);
+      else if (run.spec.protectedPaths.length) throw new SpecError("Protect declarations require --checks-ref with the reviewed revision");
+      if (options.targetRef !== void 0) run.integrity.target = pinTarget(root, options.targetRef);
+      run.integrity.violations = await integrityViolations(root, run.integrity);
       run.before = await snapshot(root, feature);
       run.provenance.dependencies.fingerprintedLockfiles = fingerprintedLockfiles(run.before);
       const directories = [];
-      for (const check2 of run.spec.checks) {
+      for (const check2 of run.integrity.violations.length ? [] : run.spec.checks) {
         const dir = await safePath(root, check2.cwd);
-        if (!(await fs3.stat(dir)).isDirectory()) throw new SpecError("Directory is not a folder: " + check2.cwd);
+        if (!(await fs4.stat(dir)).isDirectory()) throw new SpecError("Directory is not a folder: " + check2.cwd);
         directories.push(dir);
       }
-      if (!incomplete(run.spec).length) {
+      if (run.integrity.violations.length) run.skipped = run.spec.checks.map((c) => ({ id: c.id, reason: "integrity" }));
+      else if (!incomplete(run.spec).length) {
         const scheduled = await executeChecks(run.spec.checks, directories, { ...options, budgetMs, failurePolicy });
         run.results = scheduled.results;
         run.skipped = scheduled.skipped;
         run.execution.stopReason = scheduled.stopReason;
       } else run.skipped = run.spec.checks.map((c) => ({ id: c.id, reason: "incomplete" }));
       run.after = await snapshot(root, feature);
+      run.integrity.violations = await integrityViolations(root, run.integrity);
       if (options.signal?.aborted && run.execution.stopReason === null) run.execution.stopReason = "cancelled";
     } catch (error62) {
       run.error = errorMessage(error62);
@@ -22524,6 +22762,9 @@ async function recordReview(root, feature, decision, reviewer, note) {
     const saved = await loadRun(root, feature);
     if (!saved || !a.run || a.freshness !== "current" || a.run.mode !== "verify") {
       throw new SpecError("Review requires a completed, current verification run");
+    }
+    if (decision === "approve" && (a.integrity.violations.length || a.reliability.status === "conflicting")) {
+      throw new SpecError("Cannot approve integrity violations or conflicting check attempts");
     }
     if (decision === "approve" && (a.checks === "failed" || a.checks === "pending" || executionStopped(a.run))) {
       throw new SpecError("Cannot approve incomplete or failing checks");
@@ -22545,16 +22786,97 @@ async function recordReview(root, feature, decision, reviewer, note) {
   });
 }
 
+// src/control.ts
+async function control(root, feature, options) {
+  await featureDirectory(root, feature);
+  if (!options.expect?.trim() || options.expect.length > 500) throw new SpecError("Control needs an expected failure marker of 1–500 characters");
+  const checks = pinChecks(root, feature, options.checksRef), target = pinTarget(root, options.targetRef);
+  const spec = parseSpec(gitText(root, ["show", checks.commit + ":.codex-spec/features/" + feature + "/spec.md"]), feature);
+  const criterion = spec.criteria.find((c) => c.title === options.criterion || c.id === options.criterion);
+  if (!criterion?.checks.length) throw new SpecError("Select a pinned criterion with automated checks");
+  const patchPath = await safePath(root, options.patch);
+  if (!(await fs5.stat(patchPath)).isFile() || (await fs5.stat(patchPath)).size > 1024 * 1024) throw new SpecError("Control patch must be a file no larger than 1 MiB");
+  const patch = await fs5.readFile(patchPath);
+  return lock(root, async () => {
+    const record2 = {
+      schemaVersion: 1,
+      id: randomUUID3(),
+      feature,
+      startedAt: (/* @__PURE__ */ new Date()).toISOString(),
+      finishedAt: "",
+      checksRevision: checks.commit,
+      target,
+      criterionId: criterion.id,
+      criterionTitle: criterion.title,
+      expectedMarker: options.expect,
+      patchHash: hash2(patch),
+      outcome: "inconclusive",
+      baseline: null,
+      mutant: null,
+      observedChecks: [],
+      reasons: [],
+      claim: "observed-declared-negative-control",
+      environment: "disposable-git-copy-with-inherited-process-environment"
+    };
+    const temporary = await fs5.mkdtemp(path5.join(os.tmpdir(), "codex-spec-control-"));
+    try {
+      if (options.signal?.aborted) throw new SpecError("Control cancelled before preparation");
+      const candidate = path5.join(temporary, "candidate"), patchCopy = path5.join(temporary, "control.patch");
+      await fs5.writeFile(patchCopy, patch, { flag: "wx" });
+      gitBytes(root, ["-c", "core.hooksPath=/dev/null", "clone", "--no-hardlinks", "--no-checkout", "--", root, candidate]);
+      gitBytes(candidate, ["-c", "core.hooksPath=/dev/null", "-c", "submodule.recurse=false", "checkout", "--detach", target.commit]);
+      const execution = {
+        checksRef: checks.commit,
+        ...options.budgetMs === void 0 ? {} : { budgetMs: options.budgetMs },
+        ...options.signal ? { signal: options.signal } : {},
+        ...options.onCheck ? { onCheck: options.onCheck } : {}
+      };
+      const baseline = await verify(candidate, feature, execution);
+      if (baseline.run?.schemaVersion === 3) record2.baseline = baseline.run;
+      if (gateExit(baseline, "checks") !== 0) record2.reasons.push("Unmodified target did not establish a passing, current baseline");
+      else {
+        gitBytes(candidate, ["apply", "--check", "--", patchCopy]);
+        gitBytes(candidate, ["apply", "--", patchCopy]);
+        const mutant = await verify(candidate, feature, execution);
+        if (mutant.run?.schemaVersion === 3) record2.mutant = mutant.run;
+        if (!record2.mutant || mutant.freshness !== "current" || mutant.integrity.violations.length || executionStopped(record2.mutant) || record2.mutant.error) {
+          record2.reasons.push("Mutation did not produce a complete, current run with unchanged protected inputs");
+        } else if (record2.baseline?.before?.digest === record2.mutant.before?.digest) {
+          record2.reasons.push("Patch did not change fingerprinted inputs");
+        } else if (gateExit(mutant, "checks") === 0) {
+          record2.outcome = "survived";
+          record2.reasons.push("The declared checks passed with the supplied mutation");
+        } else {
+          const failures = record2.mutant.results.filter((r) => !passed(r));
+          const detected = failures.filter((r) => criterion.checks.includes(r.id) && r.exitCode !== null && r.exitCode > 0 && r.failure === null && r.error === null && r.signal === null && (r.stdout + "\n" + r.stderr).includes(options.expect));
+          if (detected.length && detected.length === failures.length) {
+            record2.outcome = "detected";
+            record2.observedChecks = detected.map((r) => r.id);
+            record2.reasons.push("Frozen checks observed the declared failure marker under this mutation; review whether the mutation and marker represent the intended violation");
+          } else record2.reasons.push("Failure did not exclusively match the selected criterion and expected marker; infrastructure and unrelated failures receive no detection credit");
+        }
+      }
+    } catch (error62) {
+      record2.reasons.push(errorMessage(error62));
+    } finally {
+      await fs5.rm(temporary, { recursive: true, force: true });
+    }
+    record2.finishedAt = (/* @__PURE__ */ new Date()).toISOString();
+    await saveControl(root, record2);
+    return record2;
+  });
+}
+
 // src/install.ts
-import fs4 from "node:fs/promises";
-import path4 from "node:path";
+import fs6 from "node:fs/promises";
+import path6 from "node:path";
 async function entries(dir, prefix = "") {
   const result = /* @__PURE__ */ new Map();
-  for (const entry of await fs4.readdir(path4.join(dir, prefix), { withFileTypes: true })) {
-    const name = path4.join(prefix, entry.name);
+  for (const entry of await fs6.readdir(path6.join(dir, prefix), { withFileTypes: true })) {
+    const name = path6.join(prefix, entry.name);
     if (entry.isSymbolicLink()) throw new SpecError("Skill resources must not be symlinks");
     if (entry.isDirectory()) for (const [key, digest] of await entries(dir, name)) result.set(key, digest);
-    else result.set(name, hash2(await fs4.readFile(path4.join(dir, name))));
+    else result.set(name, hash2(await fs6.readFile(path6.join(dir, name))));
   }
   return result;
 }
@@ -22571,18 +22893,18 @@ async function installSkill(root, source) {
     throw new SpecError("The installed skill differs. Review its local changes before replacing the skill directory.");
   }
   if (!existing) {
-    await fs4.mkdir(path4.dirname(destination), { recursive: true });
-    await fs4.cp(source, destination, { recursive: true, errorOnExist: true, force: false });
+    await fs6.mkdir(path6.dirname(destination), { recursive: true });
+    await fs6.cp(source, destination, { recursive: true, errorOnExist: true, force: false });
   }
   const ignore = await safePath(root, ".gitignore", true);
   let content = "";
   try {
-    content = await fs4.readFile(ignore, "utf8");
+    content = await fs6.readFile(ignore, "utf8");
   } catch (e) {
     if (!isMissing(e)) throw e;
   }
   const additions = [".codex-spec/evidence/", ".codex-spec/.verify.lock/"].filter((s) => !content.split(/\r?\n/).includes(s));
-  if (additions.length) await fs4.writeFile(ignore, content + (content.endsWith("\n") || !content ? "" : "\n") + additions.join("\n") + "\n");
+  if (additions.length) await fs6.writeFile(ignore, content + (content.endsWith("\n") || !content ? "" : "\n") + additions.join("\n") + "\n");
   return { installed: !existing, path: destination };
 }
 
@@ -22596,6 +22918,14 @@ function human(a, gate = "acceptance") {
     "Checks: " + a.checks + "  |  Evidence: " + a.freshness + "  |  Review: " + a.review
   ];
   lines.push("Criterion mapping: " + a.coverage.mapping + "  |  Semantic coverage: " + a.coverage.semantic);
+  lines.push("Attempt consistency: " + a.reliability.status + " (" + a.reliability.attempts.length + " comparable run(s))");
+  if (a.run?.schemaVersion === 3) {
+    lines.push("Protected checks: " + (a.run.integrity.checks?.commit ?? "unconfigured"));
+    lines.push("Target: " + (a.run.integrity.target?.commit ?? "working tree"));
+  }
+  if (a.reliability.status === "conflicting") {
+    for (const attempt of a.reliability.attempts) lines.push("  Attempt " + attempt.id + ": " + attempt.outcomes.map((o) => o.checkId + "=" + o.outcome).join(", "));
+  }
   if (a.run?.spec) {
     const results = new Map(a.run.results.map((r) => [r.id, r]));
     for (const c of a.run.spec.criteria) {
@@ -22608,7 +22938,7 @@ function human(a, gate = "acceptance") {
       const output2 = (r.error ?? r.stderr.trim()) || r.stdout.trim();
       if (output2) lines.push(safeText(output2).split("\n").slice(0, 10).join("\n").slice(0, 1600));
     }
-    if (a.run.schemaVersion === 2) {
+    if (a.run.schemaVersion !== 1) {
       for (const skipped of a.run.skipped) lines.push("Skipped (" + skipped.reason + "): " + (a.run.spec.checks.find((c) => c.id === skipped.id)?.command ?? skipped.id));
       lines.push("Origin: " + a.run.provenance.context + "; authentication: unverified; scope: workspace");
     }
@@ -22631,6 +22961,7 @@ function markdownReport(a) {
     "| Human review | " + a.review + " |",
     "| Criterion mapping | " + a.coverage.mapping + " |",
     "| Semantic coverage | not-assessed |",
+    "| Attempt consistency | " + a.reliability.status + " |",
     ""
   ];
   if (a.run?.spec) {
@@ -22638,7 +22969,7 @@ function markdownReport(a) {
     for (const c of a.run.spec.criteria) {
       const checks = c.checks.map((id2) => {
         const result = a.run.results.find((r) => r.id === id2);
-        return (result ? resultOutcome(result) : a.run.schemaVersion === 2 && a.run.skipped.some((s) => s.id === id2) ? "skipped" : "not run") + ": " + code(a.run.spec.checks.find((k) => k.id === id2)?.command ?? id2);
+        return (result ? resultOutcome(result) : a.run.schemaVersion !== 1 && a.run.skipped.some((s) => s.id === id2) ? "skipped" : "not run") + ": " + code(a.run.spec.checks.find((k) => k.id === id2)?.command ?? id2);
       });
       lines.push(
         "- **" + safeText(c.title).replaceAll("*", "\\*") + "**",
@@ -22658,7 +22989,7 @@ function markdownReport(a) {
       "- Record: " + code(".codex-spec/evidence/" + a.feature + "/runs/" + a.run.id + ".json")
     );
   }
-  if (a.run?.schemaVersion === 2) {
+  if (a.run && a.run.schemaVersion !== 1) {
     const p = a.run.provenance;
     lines.push(
       "",
@@ -22684,6 +23015,27 @@ function markdownReport(a) {
       ...a.run.skipped.map((s) => "- " + code(a.run.spec?.checks.find((c) => c.id === s.id)?.command ?? s.id) + ": " + s.reason)
     );
   } else if (a.run) lines.push("", "Legacy schema v1: provenance was not captured; cancelled and unscheduled checks cannot be reliably distinguished.");
+  if (a.run?.schemaVersion === 3) {
+    const { checks, target } = a.run.integrity;
+    lines.push(
+      "",
+      "## Verification integrity",
+      "",
+      "- Checks revision: " + (checks ? code(checks.commit) : "unconfigured"),
+      "- Protected inputs: " + (checks ? checks.paths.map(code).join(", ") : "none"),
+      "- Target commit: " + (target ? code(target.commit) : "working tree"),
+      "- Target tree: " + (target ? code(target.tree) : "not pinned"),
+      "- Violations: " + (a.integrity.violations.map(code).join(", ") || "none observed")
+    );
+  }
+  if (a.reliability.attempts.length) lines.push(
+    "",
+    "## Comparable attempts",
+    "",
+    ...a.reliability.attempts.map((attempt) => "- " + code(attempt.id) + ": " + attempt.outcomes.map((o) => code(o.checkId) + " " + o.outcome).join(", ")),
+    "",
+    "Pass/nonzero-exit conflicts block both gates. Timeouts, signals, and execution errors remain distinct. No observed conflict does not establish reliability."
+  );
   if (a.decision) lines.push(
     "",
     "## Recorded review",
@@ -22714,6 +23066,8 @@ var help = `codex-spec — a development companion for Codex
   status [feature]                  Check evidence freshness; omit feature to list
   report <feature>                  Write a Markdown report to stdout
   history <feature>                 List previous verification and baseline runs
+  control <feature>                 Test a reviewed mutation in a disposable Git copy
+    --checks-ref <ref> --target-ref <ref> --patch <file> --criterion <title> --expect <marker>
   review <feature> --decision approve|reject --reviewer "<name>" --note "<reference>"
 
 Options:
@@ -22722,6 +23076,8 @@ Options:
   --baseline                        Record before-change results, never acceptance
   --budget <duration>               Shared check-execution budget, 1ms to 24h (default: 10m)
   --fail-fast                       Stop scheduling after the first unsuccessful check
+  --checks-ref <ref>                 Pin the spec and Protect inputs to a reviewed Git revision
+  --target-ref <ref>                 Require and record the exact clean target commit
   --help                            Show this help
   --version                         Show version
 
@@ -22733,10 +23089,11 @@ var allowed = {
   init: ["json"],
   spec: ["json"],
   check: ["json"],
-  verify: ["json", "baseline", "gate", "budget", "fail-fast"],
-  status: ["json", "gate"],
+  verify: ["json", "baseline", "gate", "budget", "fail-fast", "checks-ref", "target-ref"],
+  status: ["json", "gate", "checks-ref", "target-ref"],
   report: ["json"],
   history: ["json"],
+  control: ["json", "checks-ref", "target-ref", "patch", "criterion", "expect", "budget"],
   review: ["json", "decision", "reviewer", "note"]
 };
 async function main() {
@@ -22754,6 +23111,11 @@ async function main() {
         gate: { type: "string" },
         budget: { type: "string" },
         "fail-fast": { type: "boolean" },
+        "checks-ref": { type: "string" },
+        "target-ref": { type: "string" },
+        patch: { type: "string" },
+        criterion: { type: "string" },
+        expect: { type: "string" },
         decision: { type: "string" },
         reviewer: { type: "string" },
         note: { type: "string" },
@@ -22780,6 +23142,10 @@ async function main() {
     const duration3 = values.budget?.match(/^(\d+)(ms|s|m|h)$/);
     const budgetMs = values.budget === void 0 ? void 0 : duration3 ? Number(duration3[1]) * { ms: 1, s: 1e3, m: 6e4, h: 36e5 }[duration3[2]] : NaN;
     if (budgetMs !== void 0 && (!Number.isInteger(budgetMs) || budgetMs < 1 || budgetMs > 864e5)) throw new SpecError("Budget must be 1ms to 24h");
+    for (const key of ["checks-ref", "target-ref"]) {
+      if (values[key] !== void 0 && !values[key].trim()) throw new SpecError("--" + key + " requires a nonempty revision");
+    }
+    const requiredRefs = { ...values["checks-ref"] ? { checksRef: values["checks-ref"] } : {}, ...values["target-ref"] ? { targetRef: values["target-ref"] } : {} };
     const root = await repositoryRoot();
     const print = (value, text) => console.log(json3 ? JSON.stringify(value, null, 2) : safeText(text));
     if (command === "init") {
@@ -22792,21 +23158,47 @@ async function main() {
       const spec = await readSpec(root, feature), missing = incomplete(spec);
       print({ spec, complete: !missing.length }, spec.title + ": " + spec.criteria.length + " criteria, " + spec.checks.length + " checks\n" + spec.checks.map((c) => "  " + c.command + "  [" + c.cwd + ", " + c.timeoutMs / 1e3 + "s]").join("\n") + (missing.length ? "\nMissing Verify or Review: " + missing.map((c) => c.title).join(", ") : "\nContract is ready to execute."));
       process.exitCode = missing.length ? 1 : 0;
+    } else if (command === "control") {
+      if (!values["checks-ref"] || !values["target-ref"] || !values.patch || !values.criterion || !values.expect) {
+        throw new SpecError("Control needs --checks-ref, --target-ref, --patch, --criterion, and --expect");
+      }
+      const record2 = await control(root, feature, {
+        checksRef: values["checks-ref"],
+        targetRef: values["target-ref"],
+        patch: values.patch,
+        criterion: values.criterion,
+        expect: values.expect,
+        signal: controller.signal,
+        ...budgetMs === void 0 ? {} : { budgetMs },
+        onCheck: (c) => process.stderr.write("Control check: " + safeText(c.command) + "\n")
+      });
+      print(record2, feature + " — CONTROL_" + record2.outcome.toUpperCase() + "\n" + record2.reasons.join("\n") + "\nRecord: .codex-spec/evidence/" + feature + "/controls/" + record2.id + ".json");
+      process.exitCode = record2.outcome === "detected" ? 0 : record2.outcome === "survived" ? 1 : 2;
     } else if (command === "history") {
       const runs = await history(root, feature);
       print(
-        runs.map((r) => ({ id: r.id, schemaVersion: r.schemaVersion, mode: r.mode, startedAt: r.startedAt, error: r.error })),
-        runs.length ? runs.map((r) => r.startedAt + "  " + r.mode + "  " + r.id + (r.error ? "  ERROR" : "")).join("\n") : "No runs yet."
+        runs.map((r) => ({
+          id: r.id,
+          schemaVersion: r.schemaVersion,
+          mode: r.mode,
+          startedAt: r.startedAt,
+          error: r.error,
+          outcomes: r.results.map((result) => ({ checkId: result.id, outcome: attemptOutcome(result) })),
+          skipped: r.schemaVersion === 1 ? [] : r.skipped,
+          integrity: r.schemaVersion === 3 ? r.integrity : null
+        })),
+        runs.length ? runs.map((r) => r.startedAt + "  " + r.mode + "  " + r.id + (r.error ? "  ERROR" : "") + "\n  " + (r.results.map((result) => result.id + "=" + attemptOutcome(result)).join(", ") || "No checks executed")).join("\n") : "No runs yet."
       );
     } else if (command === "status" && !feature) {
       const list = [];
-      for (const f of await features(root)) list.push(await status(root, f));
+      for (const f of await features(root)) list.push(await status(root, f, requiredRefs));
       print(list.map((a) => ({ ...a, gate: gateSummary(a, gate) })), list.length ? list.map((a) => human(a, gate)).join("\n\n") : 'No specs yet. Run codex-spec spec <feature> "<intent>".');
       process.exitCode = Math.max(0, ...list.map((a) => gateExit(a, gate)));
     } else {
       let a;
       if (command === "verify") {
         a = await verify(root, feature, {
+          ...requiredRefs,
           baseline: values.baseline ?? false,
           signal: controller.signal,
           ...budgetMs === void 0 ? {} : { budgetMs },
@@ -22818,7 +23210,7 @@ async function main() {
           throw new SpecError("Review needs --decision approve|reject, --reviewer, and --note with the review reference.");
         }
         a = await recordReview(root, feature, values.decision, values.reviewer, values.note);
-      } else a = await status(root, feature);
+      } else a = await status(root, feature, requiredRefs);
       print({ ...a, gate: gateSummary(a, gate) }, command === "report" ? markdownReport(a) : human(a, gate));
       process.exitCode = gateExit(a, gate);
     }

@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { PointerSchema, ReviewSchema, RunSchema, readRunRecord, SpecError, type CurrentRun, type Run, type Review } from './model.js';
+import { PointerSchema, ReviewSchema, RunSchema, ControlSchema, type ControlRecord, readRunRecord, SpecError, type CurrentRun, type Run, type Review } from './model.js';
 import { hash } from './spec.js';
 import { safePath, isMissing, featureDirectory } from './workspace.js';
 
@@ -105,4 +105,10 @@ export async function loadReview(root: string, feature: string): Promise<Review 
   const review = ReviewSchema.parse(JSON.parse(raw));
   if (review.id !== pointer.id || review.feature !== feature) throw new SpecError('Review identity mismatch');
   return review;
+}
+
+export async function saveControl(root: string, record: ControlRecord): Promise<void> {
+  ControlSchema.parse(record);
+  const dir = await location(root, record.feature);
+  await write(root, path.join(dir, "controls", record.id + ".json"), record, true);
 }

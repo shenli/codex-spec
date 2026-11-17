@@ -41,7 +41,7 @@ export const LegacyRunSchema = z.object({
 export const ResultSchema = LegacyResultSchema.extend({
   outcome: z.enum(['passed', 'failed', 'cancelled'])
 }).strict().refine(r => r.outcome === resultOutcome(r), 'Result outcome contradicts its process evidence');
-export const SkipReason = z.enum(['cancelled', 'budget', 'fail-fast', 'incomplete']);
+export const SkipReason = z.enum(['cancelled', 'budget', 'fail-fast', 'incomplete', 'integrity']);
 export const ExecutionSchema = z.object({
   strategy: z.literal('sequential'), failurePolicy: z.enum(['continue', 'fail-fast']),
   budgetMs: z.number().int().min(1).max(86400000),
@@ -57,17 +57,32 @@ export const ProvenanceSchema = z.object({
   dependencies: z.object({ fingerprintedLockfiles: z.array(z.string()), installed: z.literal('not-captured') }).strict(),
   environment: z.literal('not-captured')
 }).strict();
-export const RunSchema = LegacyRunSchema.extend({
+export const V2RunSchema = LegacyRunSchema.extend({
   schemaVersion: z.literal(2), results: z.array(ResultSchema).max(64),
-  skipped: z.array(z.object({ id: z.string(), reason: SkipReason }).strict()).max(64),
+  skipped: z.array(z.object({ id: z.string(), reason: z.enum(['cancelled', 'budget', 'fail-fast', 'incomplete']) }).strict()).max(64),
   execution: ExecutionSchema, provenance: ProvenanceSchema
+}).strict();
+
+
+export const CurrentSpecSchema = SpecSchema.extend({ protectedPaths: z.array(z.string()).max(64) }).strict();
+const Commit = z.string().regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/);
+export const IntegritySchema = z.object({
+  checks: z.object({ commit: Commit, paths: z.array(z.string()).min(1),
+    files: SnapshotSchema.shape.files }).strict().nullable(),
+  target: z.object({ commit: Commit, tree: Commit }).strict().nullable(),
+  violations: z.array(z.string())
+}).strict();
+export const RunSchema = V2RunSchema.extend({
+  schemaVersion: z.literal(3), spec: CurrentSpecSchema.nullable(), integrity: IntegritySchema,
+  skipped: z.array(z.object({ id: z.string(), reason: SkipReason }).strict()).max(64)
 }).strict();
 
 export function readRunRecord(value: unknown): Run {
   if (!value || typeof value !== 'object') throw new SpecError('Evidence must be an object');
   const version = (value as { schemaVersion?: unknown }).schemaVersion;
   if (version === 1) return LegacyRunSchema.parse(value);
-  if (version === 2) return RunSchema.parse(value);
+  if (version === 2) return V2RunSchema.parse(value);
+  if (version === 3) return RunSchema.parse(value);
   throw new SpecError('Unsupported evidence schema version: ' + String(version) + '; use a compatible verifier to read this history');
 }
 export function resultOutcome(r: z.infer<typeof LegacyResultSchema>): 'passed' | 'failed' | 'cancelled' {
@@ -75,7 +90,7 @@ export function resultOutcome(r: z.infer<typeof LegacyResultSchema>): 'passed' |
   return r.exitCode === 0 && r.signal === null && r.failure === null && r.error === null ? 'passed' : 'failed';
 }
 export function executionStopped(run: Run): boolean {
-  return run.schemaVersion === 2 && (run.execution.stopReason !== null || run.skipped.length > 0);
+  return run.schemaVersion !== 1 && (run.execution.stopReason !== null || run.skipped.length > 0);
 }
 export const DEFAULT_BUDGET_MS = 600000;
 
@@ -91,11 +106,11 @@ export const ReviewSchema = z.object({
 
 export type Check = z.infer<typeof CheckSchema>;
 export type Criterion = z.infer<typeof CriterionSchema>;
-export type Spec = z.infer<typeof SpecSchema>;
+export type Spec = z.infer<typeof CurrentSpecSchema>;
 export type Snapshot = z.infer<typeof SnapshotSchema>;
 export type Result = z.infer<typeof ResultSchema>;
 export type CurrentRun = z.infer<typeof RunSchema>;
-export type Run = z.infer<typeof LegacyRunSchema> | CurrentRun;
+export type Run = z.infer<typeof LegacyRunSchema> | z.infer<typeof V2RunSchema> | CurrentRun;
 export type StoredResult = z.infer<typeof LegacyResultSchema> | Result;
 export type Review = z.infer<typeof ReviewSchema>;
 export type Gate = 'acceptance' | 'checks';
@@ -110,15 +125,17 @@ export interface Assessment {
   decision: Review | null;
   baseline: { runId: string; recovered: string[] } | null;
   changes: string[];
+  integrity: { checks: 'unconfigured' | 'pinned'; target: 'workspace' | 'commit'; violations: string[] };
+  reliability: { status: 'not-assessed' | 'no-conflict-observed' | 'conflicting'; attempts: { id: string; startedAt: string; outcomes: { checkId: string; outcome: string }[] }[]; conflicts: string[] };
   coverage: { mapping: 'complete' | 'incomplete' | 'unknown'; semantic: 'not-assessed' };
 }
 export const passed = (r: StoredResult): boolean =>
   r.exitCode === 0 && r.signal === null && r.failure === null && r.error === null;
-export const incomplete = (s: Spec): Criterion[] =>
+export const incomplete = (s: z.infer<typeof SpecSchema>): Criterion[] =>
   s.criteria.filter(c => c.checks.length === 0 && c.review === null);
 export function gateExit(a: Assessment, gate: Gate = 'acceptance'): number {
   if (a.acceptance === 'invalid') return 2;
-  if (gate === 'checks') return a.freshness === 'current' && a.checks === 'passed' &&
+  if (gate === 'checks') return a.integrity.violations.length === 0 && a.reliability.status !== 'conflicting' && a.freshness === 'current' && a.checks === 'passed' &&
     a.run?.mode === 'verify' && !executionStopped(a.run) && a.run.spec !== null && incomplete(a.run.spec).length === 0 ? 0 : 1;
   return a.acceptance === 'ready' ? 0 : 1;
 }
@@ -138,3 +155,15 @@ export class SpecError extends Error {
     this.name = 'SpecError';
   }
 }
+
+export const ControlSchema = z.object({
+  schemaVersion: z.literal(1), id: Id, feature: Feature, startedAt: z.string(), finishedAt: z.string(),
+  checksRevision: Commit, target: z.object({ commit: Commit, tree: Commit }).strict(),
+  criterionId: z.string(), criterionTitle: z.string(), expectedMarker: z.string().min(1).max(500),
+  patchHash: Digest, outcome: z.enum(['detected', 'survived', 'inconclusive']),
+  baseline: RunSchema.nullable(), mutant: RunSchema.nullable(),
+  observedChecks: z.array(z.string()), reasons: z.array(z.string()),
+  claim: z.literal('observed-declared-negative-control'),
+  environment: z.literal('disposable-git-copy-with-inherited-process-environment')
+}).strict();
+export type ControlRecord = z.infer<typeof ControlSchema>;

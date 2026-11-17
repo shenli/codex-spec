@@ -66,12 +66,12 @@ A useful first experiment is a reviewed set of representative violating implemen
 3. Apply each control in a separate disposable environment using the same frozen tests, runtime, and dependencies.
 4. Require the unmodified implementation to pass and the control to fail for the expected behavioral reason.
 5. Classify timeout, missing dependencies, crashes, setup errors, and inconclusive assertions separately. A nonzero exit alone is not sufficient detection evidence.
-6. Record control ID, criterion mapping, patch hash, test artifact hashes, environment, failure classification, and cleanup result.
+6. Record control ID, criterion mapping, patch hash, test artifact hashes, environment limits, and failure classification. Confirm disposable-copy cleanup.
 7. Report only the tested scope: “detected these representative violations.” Surviving controls identify weak tests; detected controls do not prove complete correctness.
 
 Do not mutate the developer's live workspace or let an agent silently rewrite assertions while applying a control. Compare control detection with false acceptance in the held-out experiment before making it a product gate.
 
-The current verifier does not implement this prototype. It explicitly reports semantic coverage as not-assessed.
+The experimental `control` command now implements the bounded local prototype: a supplied patch, frozen spec/check inputs, passing target baseline, and expected failure marker. See [verification integrity](verification-integrity.md#challenge-a-check-with-a-negative-control). Its disposable Git copy does not provision dependencies or isolate the process environment. It reports detected, survived, or inconclusive and leaves semantic coverage as not-assessed. The marker and mutation still need independent review; this is not the held-out product experiment.
 
 ## Freshness and performance work
 

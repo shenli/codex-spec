@@ -32,6 +32,7 @@ The executable does not create these test files. Add assertions that establish t
 - Use a unique H3 heading for each criterion.
 - Ordinary paragraphs describe the expected behavior.
 - `Verify:` takes exactly one inline-code command. Repeat it for multiple checks.
+- `Protect:` takes one inline-code file/directory path relative to the repository root; repeat it to declare frozen check inputs. Verification then requires `--checks-ref`.
 - `Review:` describes a human procedure. It can accompany automated checks.
 - `Directory:` optionally sets a repository-relative working directory for all checks in that criterion.
 - `Timeout:` optionally sets their timeout, from `1ms` to `10m`. The default is `2m`.
@@ -112,4 +113,8 @@ Cancellation and shared-budget exhaustion stop scheduling. New records separate 
 
 Successful `--gate checks` output is labelled CHECKS_PASSED while still showing full acceptance and review status. Complete criterion mapping is separate from semantic coverage, which remains not-assessed.
 
-New evidence uses schema v2 and declares its workspace scope, exclusions, and unauthenticated origin. CI context comes from environment variables and does not authenticate the run. Schema v1 records remain readable as v1 without rewriting historical bytes; missing provenance and skip semantics remain unknown.
+New evidence uses schema v3 and declares its workspace scope, exclusions, and unauthenticated origin. CI context comes from environment variables and does not authenticate the run. Schema v1/v2 records remain readable in their original versions without rewriting historical bytes; missing provenance and skip semantics remain unknown.
+
+## Frozen inputs, final commits, and negative controls
+
+See [verification integrity](verification-integrity.md) for Protect syntax, reviewed check revisions, final-tree verification, retry conflict holds, and the experimental control command. These controls never infer human approval or complete semantic coverage.

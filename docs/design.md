@@ -13,6 +13,9 @@ The strict TypeScript modules are deliberately small:
 | `workspace.ts` | Git discovery, safe metadata paths, source fingerprints |
 | `runner.ts` | Direct subprocess execution, cancellation, timeouts, bounded output |
 | `store.ts` | Exclusive run lock, atomic pointers, append-only run/review records |
+| `integrity.ts` | Reviewed check manifests and exact target revision constraints |
+| `attempts.ts` | Comparable attempt history and pass/failure conflict holds |
+| `control.ts` | Disposable-copy negative-control experiments and bounded observations |
 | `engine.ts` | Verification, freshness assessment, baseline comparison, review binding |
 | `present.ts` | Terminal summaries and Markdown review reports |
 | `install.ts` | Portable skill installation without silent replacement |
@@ -46,13 +49,13 @@ Baseline runs follow the same lifecycle and also update a baseline pointer. They
 
 Checks that fail to spawn produce an infrastructure error. Nonzero exits, signals, and per-check timeouts fail the check. Cancellation has a distinct outcome and prevents the run from satisfying either gate. Interruption records failure when possible. An abrupt kill can leave a lock/running marker; neither is treated as success.
 
-Review records have their own UUID and checksum pointer. Each binds to the exact run ID and raw record hash. An approval cannot override failed or incomplete checks. New runs require a fresh decision when the contract calls for review.
+Review records have their own UUID and checksum pointer. Each binds to the exact run ID and raw record hash. An approval cannot override failed or incomplete checks, integrity violations, or conflicting comparable attempts. New runs require a fresh decision when the contract calls for review.
 
 ## Freshness
 
 A fingerprint includes the content of tracked files and non-ignored untracked files, executable bits, and symlink target strings. The active spec is always included even if ignored. Generated evidence and lock files are excluded.
 
-The digest represents contents, not Git HEAD. Committing the same tree does not expire evidence. The original HEAD is still recorded for traceability. Both the before and after digests must equal the present workspace, and the contract, verifier bundle, Node version, platform, and architecture must match.
+In default working-tree mode, the digest represents contents, not Git HEAD. Committing the same tree does not expire evidence. The original HEAD is still recorded for traceability. Both the before and after digests must equal the present workspace, and the contract, verifier bundle, Node version, platform, and architecture must match.
 
 This is intentionally conservative: unrelated source changes also expire evidence. There is no manually configured dependency graph to drift.
 
@@ -90,7 +93,7 @@ The suite tests Markdown authoring, criterion mapping, subprocess behavior, inte
 
 ## Execution outcomes and budgets
 
-Schema v2 separates attempted checks in `results` from unscheduled checks in `skipped`. An attempted result has an outcome of passed, failed, or cancelled, validated against its raw process evidence. A skipped entry has only a check ID and a reason; it has no invented start time, exit status, or output.
+Schemas v2 and v3 separate attempted checks in `results` from unscheduled checks in `skipped`. An attempted result has an outcome of passed, failed, or cancelled, validated against its raw process evidence. A skipped entry has only a check ID and a reason; it has no invented start time, exit status, or output.
 
 Cancellation stops scheduling and kills the active process group. Remaining checks are skipped. The CLI does not announce those checks as executing. A pre-cancelled run, including a manual-only contract, cannot be accepted or approved.
 
@@ -104,16 +107,32 @@ Assessment exposes `coverage.mapping` independently from `coverage.semantic`. Co
 
 CLI results include the selected gate and its result. Successful `--gate checks` output is labelled `CHECKS_PASSED`; the complete acceptance and review states remain visible, including pending or rejected review. JSON carries `gate.selected`, `gate.result`, and `gate.exitCode`.
 
-V2 records capture origin as `local-process`, authentication as `unverified`, and local versus CI-reported context. Recognized GitHub Actions run IDs/attempts are contextual hints from environment variables, not authenticated identity. Only allowlisted context fields are recorded; arbitrary environment variables are not collected.
+V2 and v3 records capture origin as `local-process`, authentication as `unverified`, and local versus CI-reported context. Recognized GitHub Actions run IDs/attempts are contextual hints from environment variables, not authenticated identity. Only allowlisted context fields are recorded; arbitrary environment variables are not collected.
 
 Provenance also declares workspace freshness scope, exclusions, recognized fingerprinted lockfiles, and the absence of installed-dependency/environment capture. A lockfile fingerprint is not evidence that the installed dependency tree matches it. No record produced by this version claims trusted CI or hermetic execution.
 
 ## Schema evolution
 
-Writers produce schema v2. Versioned readers strictly validate v1 and v2 and return the original version without rewriting the record. History can contain both. Checksums continue to cover the original raw bytes; loading or listing legacy evidence does not mutate it or its pointers.
+Writers produce schema v3. Versioned readers strictly validate v1, v2, and v3 and return the original version without rewriting the record. History can contain all three. Checksums continue to cover the original raw bytes; loading or listing legacy evidence does not mutate it or its pointers.
 
-V1 lacks explicit skip semantics and provenance. Those facts remain unknown; the reader does not infer them or upgrade the old claim. Old verifier fingerprints normally make legacy evidence stale for current acceptance. A new verification run produces a new v2 record rather than migrating an old success.
+V1 lacks explicit skip semantics and provenance. Those facts remain unknown; the reader does not infer them or upgrade the old claim. Old verifier fingerprints normally make legacy evidence stale for current acceptance. A new verification run produces a new v3 record rather than migrating an old success.
 
 Unsupported future versions return an explicit version error. Corrupt known versions remain errors. A newer record must be read by a compatible verifier; the tool does not silently reinterpret or discard unknown fields.
 
-[Evaluation protocol and deferred work](evaluation.md) distinguishes the current regression suite from the controlled product experiment and negative-control prototype still needed.
+V3 adds protected paths to the compiled contract and an integrity dimension containing a pinned check manifest, optional target commit/tree, and sticky execution-time violations. V1/v2 have no such information; required revision flags fail closed for those records. Readers do not retroactively invent protection.
+
+## Protected checks, target commits, and retries
+
+A checks pin is resolved once. Its spec supplies the protected path set; the active spec itself is automatically protected. Exact content, mode, and directory membership comparisons run before/after execution and during assessment. A mismatch before execution produces skipped entries with reason integrity. Violations observed during execution stay in the record even if files are later restored.
+
+Target mode additionally requires HEAD to equal the captured commit and the Git source tree to be clean, excluding generated evidence/locks. It is intended for the actual final or merge-queue commit. Ordinary content-based freshness still applies; neither mode captures the full environment.
+
+Comparable-attempt assessment reads retained history, matching stable before/after digests, spec, verifier/runtime, command definitions, execution policy, and pin/target manifests. A pass and a normal nonzero exit for the same check cause a hold on both gates; approvals cannot override it. Timeouts, cancellation, signals, and execution errors remain separate visible outcomes. History is not authenticated; deleting it, changing policy or unrelated inputs, or internally retrying inside a test can bypass this local observation. Trusted CI must preserve evidence and enforce its own policy.
+
+## Negative-control records
+
+The experimental control command captures a patch and runs a passing baseline plus a mutant in a temporary Git clone with the same pinned checks. Detection requires only selected-criterion failures with normal positive exits and an explicit expected marker. Other unsuccessful executions are inconclusive. Passing checks with changed fingerprinted inputs mean the mutation survived.
+
+Controls have their own strict schema v1 and append-only directory, with both v3 run records and revision/patch references. They do not replace latest evidence, approvals, or semantic coverage. The clone has committed files and inherited process environment; no dependencies are installed. It is file-edit separation, not sandboxing. Each verification has its own execution budget.
+
+[Operational guide](verification-integrity.md) documents syntax, failure classification, and trust boundaries. [Evaluation protocol](evaluation.md) distinguishes this regression-tested prototype from the still-unmeasured product experiment.

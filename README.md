@@ -2,9 +2,9 @@
 
 **Define done. Verify the change.**
 
-Codex can finish a coding task while important questions remain: do the tests cover the requested behavior, do the results match the latest code, and does anything still need human review?
+A coding agent can report success while its tests miss the bug, a retry hides a failure, or a merge changes code that was never checked. A green command alone does not tell you whether a change is ready to accept.
 
-codex-spec gives you and Codex a shared definition of done. Write acceptance criteria in Markdown, connect them to checks or review procedures, and collect evidence tied to the code that was checked.
+codex-spec helps you and Codex make that decision from explicit acceptance criteria and inspectable evidence. Write acceptance criteria in Markdown, connect them to checks or review procedures, and collect evidence tied to the code that was checked.
 
 It combines a **Codex skill** that guides the development work with a **local verifier** that records results and shows what remains before acceptance. Codex handles exploration, planning, implementation, and repair.
 
@@ -134,7 +134,20 @@ Cancellation and budget exhaustion stop scheduling. Evidence distinguishes attem
 
 Complete criterion mapping does not establish semantic coverage: output explicitly reports **Semantic coverage: not-assessed**. New records also state their workspace scope, excluded inputs, and unauthenticated origin. CI run identifiers are contextual hints, not proof of a trusted executor.
 
-Schema v1 history remains readable without rewriting old records; new runs use schema v2. See the [design notes](docs/design.md) for exact semantics and the [evaluation plan](docs/evaluation.md) for the controlled comparison and negative-control work still needed to measure product value.
+Schema v1 and v2 history remains readable without rewriting old records; new runs use schema v3. See the [design notes](docs/design.md) for exact semantics and the [evaluation plan](docs/evaluation.md) for the controlled comparison still needed to measure product value.
+
+## Keep the checks credible
+
+For changes that need stronger controls:
+
+- **Pin reviewed checks.** Add a `Protect:` directive naming `test/` beneath a criterion and pass `--checks-ref <reviewed-commit>`. The spec and declared inputs must match that revision; changing the assertions blocks execution.
+- **Verify the final commit.** Add `--target-ref <final-commit>` to grade the exact clean tree after merge resolution.
+- **Keep retry failures visible.** Passing and nonzero-exit results on identical captured inputs block both gates. Another green run or a review approval cannot clear that conflict.
+- **Challenge the tests.** The experimental `control` command applies a reviewed violating patch in a disposable Git copy and records whether frozen checks detect its expected failure.
+
+A negative control establishes a bounded observation about one mutation. It does not prove correctness or grant acceptance. Pinned inputs are local integrity checks; trusted CI must supply and enforce the reviewed revision and verifier.
+
+[Setup, commands, and limitations](docs/verification-integrity.md) · Run `npm run demo:integrity` for an executable example.
 
 ## Command reference
 
@@ -147,12 +160,13 @@ Schema v1 history remains readable without rewriting old records; new runs use s
 | `verify <feature> --baseline` | Capture before-change results |
 | `status [feature]` | Reassess freshness; omit the feature to list all specs |
 | `report <feature>` | Print a Markdown report for review |
-| `history <feature>` | List previous runs |
+| `history <feature>` | List previous runs and their check outcomes |
+| `control <feature> ...` | Challenge frozen checks with a supplied mutation |
 | `review <feature> ...` | Record a completed human approval or rejection |
 
 Add `--json` for structured output. Verification progress goes to stderr.
 
-The default acceptance gate requires complete criterion mappings, passing declared checks, current evidence, and any required human approval. Use `--gate checks` with `verify` or `status` when human review is handled separately; it requires at least one automated check and still reports review status.
+The default acceptance gate requires complete criterion mappings, passing declared checks, current evidence, no integrity violations or conflicting attempts, and any required human approval. Use `--gate checks` with `verify` or `status` when human review is handled separately; it requires at least one automated check and still reports review status.
 
 Exit codes: **0** gate satisfied · **1** unmet, pending, or stale · **2** invalid input, evidence, or execution infrastructure.
 
@@ -163,6 +177,7 @@ Exit codes: **0** gate satisfied · **1** unmet, pending, or stale · **2** inva
   features/rate-limiter/spec.md       # Editable contract; commit this
   evidence/rate-limiter/              # Generated; ignored by Git
     runs/<run-id>.json                # Retained check results and fingerprints
+    controls/<control-id>.json        # Separate negative-control observations
     reviews/<review-id>.json          # Recorded human decisions
     latest.json                      # Pointer to the latest run
     baseline.json                    # Present after recording a baseline
@@ -183,6 +198,8 @@ Commit the installed skill with your project. After checkout and dependency inst
 node .agents/skills/spec-driven-development/scripts/codex-spec.mjs \
   verify rate-limiter --gate checks
 ```
+
+For protected checks and merge-queue validation, use the [pinned-revision CI guidance](docs/verification-integrity.md#grade-the-final-tree).
 
 Upload `.codex-spec/evidence/rate-limiter/` as a CI artifact and enforce human approval through your PR review system. Evidence copied to another workspace or runtime may be stale; the report and retained record describe the original run.
 

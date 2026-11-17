@@ -16,7 +16,8 @@
     "scripts/demo.mjs",
     "examples/",
     "DEMO.md",
-    "AGENTS.md"
+    "AGENTS.md",
+    "scripts/demo-integrity.mjs"
   ],
   "scripts": {
     "build": "node scripts/build.mjs",
@@ -26,7 +27,8 @@
     "check:bundle": "node scripts/build.mjs --check",
     "demo": "node scripts/demo.mjs",
     "prepack": "npm run build",
-    "test:package": "node scripts/smoke-package.mjs"
+    "test:package": "node scripts/smoke-package.mjs",
+    "demo:integrity": "node scripts/demo-integrity.mjs"
   },
   "devDependencies": {
     "@types/node": "22.20.5",

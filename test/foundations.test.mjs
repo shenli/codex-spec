@@ -65,10 +65,10 @@ test('a per-check timeout can continue, while a shared budget always stops sched
   assert.equal(a.run.results.length, 2); assert.equal(a.run.results[0].failure, 'timeout');
   assert.equal(a.run.results[0].outcome, 'failed'); assert.equal(a.run.execution.stopReason, null);
 });
-test('v2 provenance is explicit and never authenticates environment-reported CI', async t => {
+test('v3 provenance is explicit and never authenticates environment-reported CI', async t => {
   const root = await fixture(t); await write(root, 'package-lock.json', '{}');
   const a = await verify(root, 'example');
-  assert.equal(a.run.schemaVersion, 2);
+  assert.equal(a.run.schemaVersion, 3);
   assert.equal(a.run.provenance.origin, 'local-process');
   assert.equal(a.run.provenance.authentication, 'unverified');
   assert.deepEqual(a.run.provenance.dependencies.fingerprintedLockfiles, ['package-lock.json']);
@@ -121,8 +121,13 @@ test('versioned readers retain v1 history bytes and reject unknown versions clea
   assert.equal((await history(root, 'example'))[0].schemaVersion, 1);
   assert.equal((await status(root, 'example')).acceptance, 'stale');
   assert.equal(await fs.readFile(record, 'utf8'), raw);
+  const v2raw = await fs.readFile(new URL('./fixtures/run-v2.json', import.meta.url), 'utf8');
+  const v2 = readRunRecord(JSON.parse(v2raw));
+  assert.equal(v2.schemaVersion, 2);
+  assert.throws(() => readRunRecord({ ...v2, skipped: [{ id: 'check', reason: 'integrity' }] }));
+  await fs.writeFile(path.join(base, 'runs', v2.id + '.json'), v2raw);
   await verify(root, 'example');
-  assert.deepEqual(new Set((await history(root, 'example')).map(r => r.schemaVersion)), new Set([1, 2]));
+  assert.deepEqual(new Set((await history(root, 'example')).map(r => r.schemaVersion)), new Set([1, 2, 3]));
   assert.equal(await fs.readFile(record, 'utf8'), raw);
   assert.throws(() => readRunRecord({ ...JSON.parse(raw), schemaVersion: 99 }), /Unsupported evidence schema version: 99/);
 });
